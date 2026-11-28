@@ -12,12 +12,148 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 
 ## Read the raw data
 
-Read from `../data/raw/`.
+```{r}
+library(tidyverse)
+library(lubridate)
 
-## Clean each source
+airbnb <- read_csv("../data/raw/airbnb.csv.gz",
+                   col_types = cols(.default = col_character()))
 
-Types, formats, missing values, duplicates.
+census <- read_csv("../data/raw/census.csv")
+
+bls <- read_csv("../data/raw/bls.csv")
+```
+
+## Clean Source 1: Inside Airbnb
+
+Select relevant variables, convert prices to numeric values,
+standardize city names, and remove invalid prices and duplicates.
+
+The analysis focuses on June and September 2026 because
+earlier snapshots had incomplete pricing information across
+the five cities.
+
+```{r}
+airbnb_clean <- airbnb %>%
+  select(
+    id, city, collection_date,
+    neighbourhood_cleansed,
+    latitude, longitude,
+    room_type, property_type,
+    price, bedrooms, accommodates,
+    number_of_reviews,
+    review_scores_rating,
+    availability_365
+  ) %>%
+  mutate(
+    price = parse_number(price),
+    collection_date = as.Date(collection_date),
+    year = year(collection_date),
+    month = month(collection_date),
+    quarter = paste0(year, "-Q", quarter(collection_date)),
+    latitude = as.numeric(latitude),
+    longitude = as.numeric(longitude),
+    bedrooms = as.numeric(bedrooms),
+    accommodates = as.numeric(accommodates),
+    number_of_reviews = as.numeric(number_of_reviews),
+    review_scores_rating = as.numeric(review_scores_rating),
+    availability_365 = as.numeric(availability_365),
+    city = recode(
+      city,
+      "boston" = "Boston",
+      "chicago" = "Chicago",
+      "new-york-city" = "New York City",
+      "los-angeles" = "Los Angeles",
+      "austin" = "Austin"
+    )
+  ) %>%
+  filter(
+    !is.na(price),
+    price > 0,
+    year == 2026,
+    month %in% c(6, 9)
+  ) %>%
+  distinct(city, id, collection_date, .keep_all = TRUE)
+
+dim(airbnb_clean)
+
+head(airbnb_clean)
+
+airbnb_clean %>%
+  count(city, quarter)
+```
+
+## Clean Source 2: US Census
+
+Standardize city names and retain relevant economic
+and demographic variables. The 2024 Census estimates
+provide baseline information for each city.
+
+```{r}
+census_clean <- census %>%
+  mutate(
+    city = recode(
+      NAME,
+      "Boston city, Massachusetts" = "Boston",
+      "Chicago city, Illinois" = "Chicago",
+      "New York city, New York" = "New York City",
+      "Los Angeles city, California" = "Los Angeles",
+      "Austin city, Texas" = "Austin"
+    )
+  ) %>%
+  select(
+    city,
+    median_income = incomeE,
+    median_rent = rentE,
+    population = populationE
+  ) %>%
+  distinct()
+
+census_clean
+```
+
+## Clean Source 3: Bureau of Labor Statistics
+
+Convert monthly price indexes into numeric values
+and organize the two series into separate columns.
+Retain June and September 2026 to match the Airbnb data.
+
+```{r}
+bls_clean <- bls %>%
+  filter(period != "M13") %>%
+  mutate(
+    year = as.integer(year),
+    month = parse_number(period),
+    value = as.numeric(value),
+    series_id = recode(
+      series_id,
+      "CUUR0000SA0" = "cpi",
+      "CUUR0000SEHB" = "lodging_index"
+    )
+  ) %>%
+  filter(
+    year == 2026,
+    month %in% c(6, 9)
+  ) %>%
+  select(year, month, series_id, value) %>%
+  distinct() %>%
+  pivot_wider(
+    names_from = series_id,
+    values_from = value
+  ) %>%
+  arrange(year, month)
+
+bls_clean
+```
 
 ## Save the cleaned data
 
-Write to `../data/processed/`.
+```{r}
+dir.create("../data/processed",
+           recursive = TRUE,
+           showWarnings = FALSE)
+
+write_csv(airbnb_clean, "../data/processed/airbnb_clean.csv")
+write_csv(census_clean, "../data/processed/census_clean.csv")
+write_csv(bls_clean, "../data/processed/bls_clean.csv")
+```

@@ -10,18 +10,182 @@ output:
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 ```
 
-## Source 1: [name] ([web scraping / API / LLM extraction])
+## Source 1: Inside Airbnb (Web Scraping)
 
-What one row is: [ ]
+What one row is: [One Airbnb listing]
 
-## Source 2: [name]
+```{r}
+library(tidyverse)
+library(rvest)
 
-What one row is: [ ]
+url <- "https://insideairbnb.com/get-the-data/"
 
-## Source 3: [name]
+page <- read_html(url)
 
-What one row is: [ ]
+links <- page %>%
+  html_elements("a") %>%
+  html_attr("href")
+
+listing_links <- links[
+  str_detect(links, "listings\\.csv\\.gz$")
+]
+
+listing_links <- na.omit(listing_links)
+
+selected_links <- listing_links[
+  str_detect(listing_links,
+             "/(boston|chicago|new-york-city|los-angeles|austin)/")
+]
+
+# Historical collection dates
+
+historical <- tribble(
+  ~location, ~date,
+  "ma/boston", "2025-12-27",
+  "ma/boston", "2026-03-28",
+  "ma/boston", "2026-06-15",
+  "il/chicago", "2025-12-25",
+  "il/chicago", "2026-03-27",
+  "il/chicago", "2026-06-24",
+  "ny/new-york-city", "2025-12-04",
+  "ny/new-york-city", "2026-03-16",
+  "ny/new-york-city", "2026-06-14",
+  "tx/austin", "2025-12-22",
+  "tx/austin", "2026-03-25",
+  "tx/austin", "2026-06-22",
+  "ca/los-angeles", "2025-12-04",
+  "ca/los-angeles", "2026-03-16",
+  "ca/los-angeles", "2026-06-15"
+)
+
+historical_links <- paste0(
+  "https://data.insideairbnb.com/united-states/",
+  historical$location, "/",
+  historical$date,
+  "/data/listings.csv.gz"
+)
+
+all_links <- unique(c(selected_links, historical_links))
+
+length(all_links)
+```
+
+## Download Airbnb listings
+
+```{r}
+airbnb <- map_dfr(all_links, function(link) {
+
+  city <- str_extract(
+    link,
+    "boston|chicago|new-york-city|los-angeles|austin"
+  )
+
+  collection_date <- str_extract(
+    link,
+    "\\d{4}-\\d{2}-\\d{2}"
+  )
+
+  print(paste(city, collection_date))
+
+  read_csv(
+    link,
+    col_types = cols(.default = col_character())
+  ) %>%
+    mutate(
+      city = city,
+      collection_date = collection_date
+    )
+})
+
+dim(airbnb)
+
+airbnb %>%
+  count(city, collection_date)
+```
+
+
+
+## Source 2: US Census (API)
+
+What one row is: One city.
+```{r}
+library(tidycensus)
+
+variables <- c(
+  income = "B19013_001",
+  rent = "B25064_001",
+  population = "B01003_001"
+)
+
+census_data <- get_acs(
+  geography = "place",
+  variables = variables,
+  state = c("MA", "IL", "NY", "CA", "TX"),
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  key = Sys.getenv("910fa26567a5f7542529ccc88674e267fc339343")
+)
+
+census_data <- census_data %>%
+  filter(NAME %in% c(
+    "Boston city, Massachusetts",
+    "Chicago city, Illinois",
+    "New York city, New York",
+    "Los Angeles city, California",
+    "Austin city, Texas"
+  ))
+
+census_data
+```
+
+
+## Source 3: Bureau of Labor Statistics (API)
+
+What one row is: One monthly price index observation.
+
+```{r}
+library(httr2)
+library(jsonlite)
+
+bls_url <- "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+
+response <- request(bls_url) %>%
+  req_body_json(list(
+    seriesid = c("CUUR0000SA0", "CUUR0000SEHB"),
+    startyear = "2025",
+    endyear = "2026"
+  )) %>%
+  req_perform()
+
+bls_result <- fromJSON(resp_body_string(response))
+
+bls_data <- map2_dfr(
+  bls_result$Results$series$seriesID,
+  bls_result$Results$series$data,
+  function(id, data) {
+    data %>% mutate(series_id = id)
+  }
+)
+
+bls_data <- bls_data %>%
+  select(series_id, year, period, periodName, value)
+
+head(bls_data)
+nrow(bls_data)
+
+bls_data %>%
+  count(series_id)
+```
+
 
 ## Save the raw data
 
-Write each source to `../data/raw/`.
+```{r}
+dir.create("../data/raw",
+           recursive = TRUE,
+           showWarnings = FALSE)
+
+write_csv(airbnb, "../data/raw/airbnb.csv.gz")
+write_csv(census_data, "../data/raw/census.csv")
+write_csv(bls_data, "../data/raw/bls.csv")
