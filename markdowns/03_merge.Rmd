@@ -12,14 +12,87 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 
 ## Keys
 
-Which columns link the sources, and how you made them match.
+The final dataset will have one row per NBA regular season. We summarize the game-level shooting data by `season`, then use`season` to join the salary cap and CPI tables.
+
+```{r load-inputs}
+library(readr)
+library(dplyr)
+
+data_dir <- if (dir.exists("data/processed")) {
+  "data/processed"
+} else {
+  "../data/processed"
+}
+
+nba_games <- read_csv(file.path(data_dir, "nba_games.csv"), show_col_types = FALSE)
+salary <- read_csv(file.path(data_dir, "salary_clean.csv"), show_col_types = FALSE)
+cpi <- read_csv(file.path(data_dir, "bls_clean.csv"), show_col_types = FALSE)
+
+league_rates <- nba_games %>%
+  group_by(season) %>%
+  summarise(
+    attempts_per_game = mean(three_point_field_goals_attempted),
+    makes_per_game = mean(three_point_field_goals_made),
+    .groups = "drop"
+  )
+
+nrow(league_rates)
+```
 
 ## Join
 
+```{r join-inputs}
+league_cap <- league_rates %>%
+  left_join(
+    select(salary, season, salary_cap),
+    by = "season",
+    relationship = "one-to-one"
+  )
+
+league_cap_cpi <- league_cap %>%
+  left_join(cpi, by = "season", relationship = "one-to-one")
+
+nrow(league_cap_cpi)
+```
 ## Check the join
 
-Rows before and after each join, and the rows that did not match.
+```{r check-joins}
+tibble::tibble(
+  shooting_rows = nrow(league_rates),
+  rows_after_salary = nrow(league_cap),
+  rows_after_cpi = nrow(league_cap_cpi),
+  missing_salary_caps = sum(is.na(league_cap_cpi$salary_cap)),
+  missing_cpi_values = sum(is.na(league_cap_cpi$avg_cpi))
+)
+```
+
+## Calculate year-to-year changes
+
+```{r calculate-changes}
+base_cpi <- league_cap_cpi %>%
+  filter(season == 2025) %>%
+  pull(avg_cpi)
+
+league_changes <- league_cap_cpi %>%
+  arrange(season) %>%
+  mutate(
+    real_salary_cap = salary_cap * base_cpi / avg_cpi,
+    cap_change_pct = 100 * (real_salary_cap / lag(real_salary_cap) - 1),
+    attempts_change_pct = 100 * (attempts_per_game / lag(attempts_per_game) - 1),
+    makes_change_pct = 100 * (makes_per_game / lag(makes_per_game) - 1)
+  )
+
+league_changes %>%
+  select(season, cap_change_pct, attempts_change_pct, makes_change_pct) %>%
+  print(n = 15)
+```
 
 ## Save the final dataset
 
-Write to `../data/processed/`.
+```{r save-dashboard-data}
+output_file <- file.path(data_dir, "nba_season_shooting_cap.csv")
+
+write_csv(league_changes, output_file, na = "")
+
+file.exists(output_file)
+```
