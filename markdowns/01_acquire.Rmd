@@ -1,194 +1,79 @@
 ---
-title: "01 Acquire"
-output:
-  html_document:
-    toc: true
-    code_folding: show
+title: "01 Acquire Data"
+output: html_document
 ---
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
-```
-
-## Source 1: Inside Airbnb (Web Scraping)
-
-What one row is: [One Airbnb listing]
+# Load Packages
 
 ```{r}
 library(tidyverse)
+library(hoopR)
 library(rvest)
-
-url <- "https://insideairbnb.com/get-the-data/"
-
-page <- read_html(url)
-
-links <- page %>%
-  html_elements("a") %>%
-  html_attr("href")
-
-listing_links <- links[
-  str_detect(links, "listings\\.csv\\.gz$")
-]
-
-listing_links <- na.omit(listing_links)
-
-selected_links <- listing_links[
-  str_detect(listing_links,
-             "/(boston|chicago|new-york-city|los-angeles|austin)/")
-]
-
-# Historical collection dates
-
-historical <- tribble(
-  ~location, ~date,
-  "ma/boston", "2025-12-27",
-  "ma/boston", "2026-03-28",
-  "ma/boston", "2026-06-15",
-  "il/chicago", "2025-12-25",
-  "il/chicago", "2026-03-27",
-  "il/chicago", "2026-06-24",
-  "ny/new-york-city", "2025-12-04",
-  "ny/new-york-city", "2026-03-16",
-  "ny/new-york-city", "2026-06-14",
-  "tx/austin", "2025-12-22",
-  "tx/austin", "2026-03-25",
-  "tx/austin", "2026-06-22",
-  "ca/los-angeles", "2025-12-04",
-  "ca/los-angeles", "2026-03-16",
-  "ca/los-angeles", "2026-06-15"
-)
-
-historical_links <- paste0(
-  "https://data.insideairbnb.com/united-states/",
-  historical$location, "/",
-  historical$date,
-  "/data/listings.csv.gz"
-)
-
-all_links <- unique(c(selected_links, historical_links))
-
-length(all_links)
-```
-
-## Download Airbnb listings
-
-```{r}
-airbnb <- map_dfr(all_links, function(link) {
-
-  city <- str_extract(
-    link,
-    "boston|chicago|new-york-city|los-angeles|austin"
-  )
-
-  collection_date <- str_extract(
-    link,
-    "\\d{4}-\\d{2}-\\d{2}"
-  )
-
-  print(paste(city, collection_date))
-
-  read_csv(
-    link,
-    col_types = cols(.default = col_character())
-  ) %>%
-    mutate(
-      city = city,
-      collection_date = collection_date
-    )
-})
-
-dim(airbnb)
-
-airbnb %>%
-  count(city, collection_date)
-```
-
-
-
-## Source 2: US Census (API)
-
-What one row is: One city.
-```{r}
-library(tidycensus)
-library(tidyverse)
-
-census_key <- trimws(readLines("../api_key.txt", n = 1))
-
-variables <- c(
-  income = "B19013_001",
-  rent = "B25064_001",
-  population = "B01003_001"
-)
-
-census_data <- get_acs(
-  geography = "place",
-  variables = variables,
-  state = c("MA", "IL", "NY", "CA", "TX"),
-  year = 2024,
-  survey = "acs5",
-  output = "wide",
-  key = census_key
-)
-
-census_data <- census_data %>%
-  filter(NAME %in% c(
-    "Boston city, Massachusetts",
-    "Chicago city, Illinois",
-    "New York city, New York",
-    "Los Angeles city, California",
-    "Austin city, Texas"
-  ))
-
-census_data
-```
-
-
-## Source 3: Bureau of Labor Statistics (API)
-
-What one row is: One monthly price index observation.
-
-```{r}
 library(httr2)
 library(jsonlite)
-
-bls_url <- "https://api.bls.gov/publicAPI/v2/timeseries/data/"
-
-response <- request(bls_url) %>%
-  req_body_json(list(
-    seriesid = c("CUUR0000SA0", "CUUR0000SEHB"),
-    startyear = "2025",
-    endyear = "2026"
-  )) %>%
-  req_perform()
-
-bls_result <- fromJSON(resp_body_string(response))
-
-bls_data <- map2_dfr(
-  bls_result$Results$series$seriesID,
-  bls_result$Results$series$data,
-  function(id, data) {
-    data %>% mutate(series_id = id)
-  }
-)
-
-bls_data <- bls_data %>%
-  select(series_id, year, period, periodName, value)
-
-head(bls_data)
-nrow(bls_data)
-
-bls_data %>%
-  count(series_id)
 ```
 
+# Source 1: ESPN NBA Statistics
 
-## Save the raw data
+```{r}
+nba_data <- load_nba_team_box(seasons = 2012:2026)
+
+dim(nba_data)
+head(nba_data)
+nba_data %>% count(season)
+```
+
+# Source 2: NBA Salary Cap History
+
+```{r}
+url <- "https://gmdemon.com/salary-cap-history"
+
+salary_data <- read_html(url) %>%
+  html_elements("table") %>%
+  html_table()
+
+salary_data <- salary_data[[1]]
+
+dim(salary_data)
+head(salary_data)
+names(salary_data)
+```
+
+# Source 3: Bureau of Labor Statistics API
+
+```{r}
+if (file.exists("../data/raw/bls.csv")) {
+
+  bls_data <- read_csv("../data/raw/bls.csv")
+
+} else {
+
+  url <- paste0(
+    "https://fred.stlouisfed.org/graph/fredgraph.csv",
+    "?id=CPIAUCNS&cosd=2011-01-01&coed=2026-10-31"
+  )
+
+  bls_data <- read_csv(url) %>%
+    mutate(
+      year = format(observation_date, "%Y"),
+      period = paste0("M", format(observation_date, "%m")),
+      value = CPIAUCNS
+    ) %>%
+    select(year, period, value)
+}
+
+dim(bls_data)
+head(bls_data)
+```
+
+# Save Raw Data
 
 ```{r}
 dir.create("../data/raw",
            recursive = TRUE,
            showWarnings = FALSE)
 
-write_csv(airbnb, "../data/raw/airbnb.csv.gz")
-write_csv(census_data, "../data/raw/census.csv")
+write_csv(nba_data, "../data/raw/nba.csv.gz")
+write_csv(salary_data, "../data/raw/salary.csv")
 write_csv(bls_data, "../data/raw/bls.csv")
+```

@@ -11,7 +11,7 @@
 
 
 
-<title>01 Acquire</title>
+<title>01 Acquire Data</title>
 
 <script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
 // be compatible with the behavior of Pandoc < 2.8).
@@ -207,83 +207,6 @@ window.buildTabsets = function(tocID) {
 };
 
 </script>
-<script>
-window.initializeCodeFolding = function(show) {
-
-  // handlers for show-all and hide all
-  $("#rmd-show-all-code").click(function() {
-    $('div.r-code-collapse').each(function() {
-      $(this).collapse('show');
-    });
-  });
-  $("#rmd-hide-all-code").click(function() {
-    $('div.r-code-collapse').each(function() {
-      $(this).collapse('hide');
-    });
-  });
-
-  // index for unique code element ids
-  var currentIndex = 1;
-
-  // select all R code blocks
-  var rCodeBlocks = $('pre.r, pre.python, pre.bash, pre.sql, pre.cpp, pre.stan, pre.julia, pre.foldable');
-  rCodeBlocks.each(function() {
-    // skip if the block has fold-none class
-    if ($(this).hasClass('fold-none')) return;
-
-    // create a collapsable div to wrap the code in
-    var div = $('<div class="collapse r-code-collapse"></div>');
-    var showThis = (show || $(this).hasClass('fold-show')) && !$(this).hasClass('fold-hide');
-    var id = 'rcode-643E0F36' + currentIndex++;
-    div.attr('id', id);
-    $(this).before(div);
-    $(this).detach().appendTo(div);
-
-    // add a show code button right above
-    var showCodeText = $('<span>' + (showThis ? 'Hide' : 'Show') + '</span>');
-    var showCodeButton = $('<button type="button" class="btn btn-default btn-xs btn-secondary btn-sm code-folding-btn pull-right float-right"></button>');
-    showCodeButton.append(showCodeText);
-    showCodeButton
-        .attr('data-toggle', 'collapse')
-        .attr('data-bs-toggle', 'collapse') // BS5
-        .attr('data-target', '#' + id)
-        .attr('data-bs-target', '#' + id)   // BS5
-        .attr('aria-expanded', showThis)
-        .attr('aria-controls', id);
-
-    var buttonRow = $('<div class="row"></div>');
-    var buttonCol = $('<div class="col-md-12"></div>');
-
-    buttonCol.append(showCodeButton);
-    buttonRow.append(buttonCol);
-
-    div.before(buttonRow);
-
-    // show the div if necessary
-    if (showThis) div.collapse('show');
-
-    // update state of button on show/hide
-    //   * Change text
-    //   * add a class for intermediate states styling
-    div.on('hide.bs.collapse', function () {
-      showCodeText.text('Show');
-      showCodeButton.addClass('btn-collapsing');
-    });
-    div.on('hidden.bs.collapse', function () {
-      showCodeButton.removeClass('btn-collapsing');
-    });
-    div.on('show.bs.collapse', function () {
-      showCodeText.text('Hide');
-      showCodeButton.addClass('btn-expanding');
-    });
-    div.on('shown.bs.collapse', function () {
-      showCodeButton.removeClass('btn-expanding');
-    });
-
-  });
-
-}
-</script>
 <style type="text/css">.hljs-literal {
 color: #990073;
 }
@@ -407,9 +330,6 @@ display: none;
 </style>
 
 <!-- code folding -->
-<style type="text/css">
-.code-folding-btn { margin-bottom: 4px; }
-</style>
 
 
 
@@ -426,260 +346,175 @@ display: none;
 
 <div id="header">
 
-<div class="btn-group pull-right float-right">
-<button type="button" class="btn btn-default btn-xs btn-secondary btn-sm dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><span>Code</span> <span class="caret"></span></button>
-<ul class="dropdown-menu dropdown-menu-right" style="min-width: 50px;">
-<li><a id="rmd-show-all-code" href="#">Show All Code</a></li>
-<li><a id="rmd-hide-all-code" href="#">Hide All Code</a></li>
-</ul>
-</div>
 
 
-
-<h1 class="title toc-ignore">01 Acquire</h1>
+<h1 class="title toc-ignore">01 Acquire Data</h1>
 
 </div>
 
-<div id="TOC">
-<ul>
-<li><a href="#source-1-inside-airbnb-web-scraping" id="toc-source-1-inside-airbnb-web-scraping">Source 1: Inside Airbnb
-(Web Scraping)</a></li>
-<li><a href="#download-airbnb-listings" id="toc-download-airbnb-listings">Download Airbnb listings</a></li>
-<li><a href="#source-2-us-census-api" id="toc-source-2-us-census-api">Source 2: US Census (API)</a></li>
-<li><a href="#source-3-bureau-of-labor-statistics-api" id="toc-source-3-bureau-of-labor-statistics-api">Source 3: Bureau of
-Labor Statistics (API)</a></li>
-<li><a href="#save-the-raw-data" id="toc-save-the-raw-data">Save the raw
-data</a></li>
-</ul>
+
+<div id="load-packages" class="section level1">
+<h1>Load Packages</h1>
+<pre class="r"><code>library(tidyverse)</code></pre>
+<pre><code>## Warning: package &#39;ggplot2&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;tibble&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;readr&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;purrr&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;dplyr&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;lubridate&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+## ✔ dplyr     1.2.1     ✔ readr     2.2.0
+## ✔ forcats   1.0.1     ✔ stringr   1.6.0
+## ✔ ggplot2   4.0.3     ✔ tibble    3.3.1
+## ✔ lubridate 1.9.5     ✔ tidyr     1.3.2
+## ✔ purrr     1.2.2     
+## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+## ✖ dplyr::filter() masks stats::filter()
+## ✖ dplyr::lag()    masks stats::lag()
+## ℹ Use the conflicted package (&lt;http://conflicted.r-lib.org/&gt;) to force all conflicts to become errors</code></pre>
+<pre class="r"><code>library(hoopR)</code></pre>
+<pre><code>## Warning: package &#39;hoopR&#39; was built under R version 4.5.3</code></pre>
+<pre class="r"><code>library(rvest)</code></pre>
+<pre><code>## 
+## Attaching package: &#39;rvest&#39;
+## 
+## The following object is masked from &#39;package:readr&#39;:
+## 
+##     guess_encoding</code></pre>
+<pre class="r"><code>library(httr2)</code></pre>
+<pre><code>## Warning: package &#39;httr2&#39; was built under R version 4.5.3</code></pre>
+<pre class="r"><code>library(jsonlite)</code></pre>
+<pre><code>## 
+## Attaching package: &#39;jsonlite&#39;
+## 
+## The following object is masked from &#39;package:purrr&#39;:
+## 
+##     flatten</code></pre>
 </div>
+<div id="source-1-espn-nba-statistics" class="section level1">
+<h1>Source 1: ESPN NBA Statistics</h1>
+<pre class="r"><code>nba_data &lt;- load_nba_team_box(seasons = 2012:2026)
 
-<div id="source-1-inside-airbnb-web-scraping" class="section level2">
-<h2>Source 1: Inside Airbnb (Web Scraping)</h2>
-<p>What one row is: [One Airbnb listing]</p>
-<pre class="r"><code>library(tidyverse)
-library(rvest)
-
-url &lt;- &quot;https://insideairbnb.com/get-the-data/&quot;
-
-page &lt;- read_html(url)
-
-links &lt;- page %&gt;%
-  html_elements(&quot;a&quot;) %&gt;%
-  html_attr(&quot;href&quot;)
-
-listing_links &lt;- links[
-  str_detect(links, &quot;listings\\.csv\\.gz$&quot;)
-]
-
-listing_links &lt;- na.omit(listing_links)
-
-selected_links &lt;- listing_links[
-  str_detect(listing_links,
-             &quot;/(boston|chicago|new-york-city|los-angeles|austin)/&quot;)
-]
-
-# Historical collection dates
-
-historical &lt;- tribble(
-  ~location, ~date,
-  &quot;ma/boston&quot;, &quot;2025-12-27&quot;,
-  &quot;ma/boston&quot;, &quot;2026-03-28&quot;,
-  &quot;ma/boston&quot;, &quot;2026-06-15&quot;,
-  &quot;il/chicago&quot;, &quot;2025-12-25&quot;,
-  &quot;il/chicago&quot;, &quot;2026-03-27&quot;,
-  &quot;il/chicago&quot;, &quot;2026-06-24&quot;,
-  &quot;ny/new-york-city&quot;, &quot;2025-12-04&quot;,
-  &quot;ny/new-york-city&quot;, &quot;2026-03-16&quot;,
-  &quot;ny/new-york-city&quot;, &quot;2026-06-14&quot;,
-  &quot;tx/austin&quot;, &quot;2025-12-22&quot;,
-  &quot;tx/austin&quot;, &quot;2026-03-25&quot;,
-  &quot;tx/austin&quot;, &quot;2026-06-22&quot;,
-  &quot;ca/los-angeles&quot;, &quot;2025-12-04&quot;,
-  &quot;ca/los-angeles&quot;, &quot;2026-03-16&quot;,
-  &quot;ca/los-angeles&quot;, &quot;2026-06-15&quot;
-)
-
-historical_links &lt;- paste0(
-  &quot;https://data.insideairbnb.com/united-states/&quot;,
-  historical$location, &quot;/&quot;,
-  historical$date,
-  &quot;/data/listings.csv.gz&quot;
-)
-
-all_links &lt;- unique(c(selected_links, historical_links))
-
-length(all_links)</code></pre>
-<pre><code>## [1] 20</code></pre>
+dim(nba_data)</code></pre>
+<pre><code>## [1] 38388    59</code></pre>
+<pre class="r"><code>head(nba_data)</code></pre>
+<pre><code>## ── ESPN NBA team_box from hoopR data repository ───────────────── hoopR 3.1.0 ──</code></pre>
+<pre><code>## ℹ Data updated: 2026-09-09 01:17:08 EDT</code></pre>
+<pre><code>## # A tibble: 6 × 59
+##     game_id season season_type game_date  game_date_time      team_id team_uid  
+##       &lt;int&gt;  &lt;int&gt;       &lt;int&gt; &lt;date&gt;     &lt;dttm&gt;                &lt;int&gt; &lt;chr&gt;     
+## 1 320621014   2012           3 2012-06-21 2012-06-21 21:00:00      25 s:40~l:46…
+## 2 320621014   2012           3 2012-06-21 2012-06-21 21:00:00      14 s:40~l:46…
+## 3 320619014   2012           3 2012-06-19 2012-06-19 21:00:00      25 s:40~l:46…
+## 4 320619014   2012           3 2012-06-19 2012-06-19 21:00:00      14 s:40~l:46…
+## 5 320617014   2012           3 2012-06-17 2012-06-17 20:00:00      25 s:40~l:46…
+## 6 320617014   2012           3 2012-06-17 2012-06-17 20:00:00      14 s:40~l:46…
+## # ℹ 52 more variables: team_slug &lt;chr&gt;, team_location &lt;chr&gt;, team_name &lt;chr&gt;,
+## #   team_abbreviation &lt;chr&gt;, team_display_name &lt;chr&gt;,
+## #   team_short_display_name &lt;chr&gt;, team_color &lt;chr&gt;,
+## #   team_alternate_color &lt;chr&gt;, team_logo &lt;chr&gt;, team_home_away &lt;chr&gt;,
+## #   team_score &lt;int&gt;, team_winner &lt;lgl&gt;, assists &lt;int&gt;, blocks &lt;int&gt;,
+## #   defensive_rebounds &lt;int&gt;, fast_break_points &lt;chr&gt;, field_goal_pct &lt;dbl&gt;,
+## #   field_goals_made &lt;int&gt;, field_goals_attempted &lt;int&gt;, …</code></pre>
+<pre class="r"><code>nba_data %&gt;% count(season)</code></pre>
+<pre><code>## ── ESPN NBA team_box from hoopR data repository ───────────────── hoopR 3.1.0 ──
+## ℹ Data updated: 2026-09-09 01:17:08 EDT</code></pre>
+<pre><code>## # A tibble: 15 × 2
+##    season     n
+##     &lt;int&gt; &lt;int&gt;
+##  1   2012  2148
+##  2   2013  2620
+##  3   2014  2638
+##  4   2015  2624
+##  5   2016  2634
+##  6   2017  2618
+##  7   2018  2626
+##  8   2019  2628
+##  9   2020  2290
+## 10   2021  2332
+## 11   2022  2648
+## 12   2023  2642
+## 13   2024  2640
+## 14   2025  2648
+## 15   2026  2652</code></pre>
 </div>
-<div id="download-airbnb-listings" class="section level2">
-<h2>Download Airbnb listings</h2>
-<pre class="r"><code>airbnb &lt;- map_dfr(all_links, function(link) {
+<div id="source-2-nba-salary-cap-history" class="section level1">
+<h1>Source 2: NBA Salary Cap History</h1>
+<pre class="r"><code>url &lt;- &quot;https://gmdemon.com/salary-cap-history&quot;
 
-  city &lt;- str_extract(
-    link,
-    &quot;boston|chicago|new-york-city|los-angeles|austin&quot;
+salary_data &lt;- read_html(url) %&gt;%
+  html_elements(&quot;table&quot;) %&gt;%
+  html_table()
+
+salary_data &lt;- salary_data[[1]]
+
+dim(salary_data)</code></pre>
+<pre><code>## [1] 28  8</code></pre>
+<pre class="r"><code>head(salary_data)</code></pre>
+<pre><code>## # A tibble: 6 × 8
+##   Season  Cap    `Tax line` `First apron` `Second apron` `Mid-level`
+##   &lt;chr&gt;   &lt;chr&gt;  &lt;chr&gt;      &lt;chr&gt;         &lt;chr&gt;          &lt;chr&gt;      
+## 1 1999-00 $34.0M —          —             —              $2.0M      
+## 2 2000-01 $35.5M —          —             —              $2.3M      
+## 3 2001-02 $42.5M —          —             —              $4.5M      
+## 4 2002-03 $40.3M $52.9M     —             —              $4.5M      
+## 5 2003-04 $43.8M $54.6M     —             —              $4.9M      
+## 6 2004-05 $43.9M —          —             —              $4.9M      
+## # ℹ 2 more variables: `Max, 10+ yrs` &lt;chr&gt;, `Rookie min` &lt;chr&gt;</code></pre>
+<pre class="r"><code>names(salary_data)</code></pre>
+<pre><code>## [1] &quot;Season&quot;       &quot;Cap&quot;          &quot;Tax line&quot;     &quot;First apron&quot;  &quot;Second apron&quot;
+## [6] &quot;Mid-level&quot;    &quot;Max, 10+ yrs&quot; &quot;Rookie min&quot;</code></pre>
+</div>
+<div id="source-3-bureau-of-labor-statistics-api" class="section level1">
+<h1>Source 3: Bureau of Labor Statistics API</h1>
+<pre class="r"><code>if (file.exists(&quot;../data/raw/bls.csv&quot;)) {
+
+  bls_data &lt;- read_csv(&quot;../data/raw/bls.csv&quot;)
+
+} else {
+
+  url &lt;- paste0(
+    &quot;https://fred.stlouisfed.org/graph/fredgraph.csv&quot;,
+    &quot;?id=CPIAUCNS&amp;cosd=2011-01-01&amp;coed=2026-10-31&quot;
   )
 
-  collection_date &lt;- str_extract(
-    link,
-    &quot;\\d{4}-\\d{2}-\\d{2}&quot;
-  )
-
-  print(paste(city, collection_date))
-
-  read_csv(
-    link,
-    col_types = cols(.default = col_character())
-  ) %&gt;%
+  bls_data &lt;- read_csv(url) %&gt;%
     mutate(
-      city = city,
-      collection_date = collection_date
-    )
-})</code></pre>
-<pre><code>## [1] &quot;austin 2026-09-17&quot;
-## [1] &quot;boston 2026-09-19&quot;
-## [1] &quot;chicago 2026-09-19&quot;
-## [1] &quot;los-angeles 2026-09-14&quot;
-## [1] &quot;new-york-city 2026-09-14&quot;
-## [1] &quot;boston 2025-12-27&quot;
-## [1] &quot;boston 2026-03-28&quot;
-## [1] &quot;boston 2026-06-15&quot;
-## [1] &quot;chicago 2025-12-25&quot;
-## [1] &quot;chicago 2026-03-27&quot;
-## [1] &quot;chicago 2026-06-24&quot;
-## [1] &quot;new-york-city 2025-12-04&quot;
-## [1] &quot;new-york-city 2026-03-16&quot;
-## [1] &quot;new-york-city 2026-06-14&quot;
-## [1] &quot;austin 2025-12-22&quot;
-## [1] &quot;austin 2026-03-25&quot;
-## [1] &quot;austin 2026-06-22&quot;
-## [1] &quot;los-angeles 2025-12-04&quot;
-## [1] &quot;los-angeles 2026-03-16&quot;
-## [1] &quot;los-angeles 2026-06-15&quot;</code></pre>
-<pre class="r"><code>dim(airbnb)</code></pre>
-<pre><code>## [1] 399174     92</code></pre>
-<pre class="r"><code>airbnb %&gt;%
-  count(city, collection_date)</code></pre>
-<pre><code>## # A tibble: 20 × 3
-##    city          collection_date     n
-##    &lt;chr&gt;         &lt;chr&gt;           &lt;int&gt;
-##  1 austin        2025-12-22      11251
-##  2 austin        2026-03-25       8170
-##  3 austin        2026-06-22      11295
-##  4 austin        2026-09-17      11111
-##  5 boston        2025-12-27       3706
-##  6 boston        2026-03-28       1881
-##  7 boston        2026-06-15       4378
-##  8 boston        2026-09-19       4368
-##  9 chicago       2025-12-25       8884
-## 10 chicago       2026-03-27       5153
-## 11 chicago       2026-06-24       8660
-## 12 chicago       2026-09-19       8695
-## 13 los-angeles   2025-12-04      45585
-## 14 los-angeles   2026-03-16      46088
-## 15 los-angeles   2026-06-15      43751
-## 16 los-angeles   2026-09-14      43781
-## 17 new-york-city 2025-12-04      36261
-## 18 new-york-city 2026-03-16      35979
-## 19 new-york-city 2026-06-14      30259
-## 20 new-york-city 2026-09-14      29918</code></pre>
+      year = format(observation_date, &quot;%Y&quot;),
+      period = paste0(&quot;M&quot;, format(observation_date, &quot;%m&quot;)),
+      value = CPIAUCNS
+    ) %&gt;%
+    select(year, period, value)
+}</code></pre>
+<pre><code>## Rows: 190 Columns: 3
+## ── Column specification ────────────────────────────────────────────────────────
+## Delimiter: &quot;,&quot;
+## chr (1): period
+## dbl (2): year, value
+## 
+## ℹ Use `spec()` to retrieve the full column specification for this data.
+## ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
+<pre class="r"><code>dim(bls_data)</code></pre>
+<pre><code>## [1] 190   3</code></pre>
+<pre class="r"><code>head(bls_data)</code></pre>
+<pre><code>## # A tibble: 6 × 3
+##    year period value
+##   &lt;dbl&gt; &lt;chr&gt;  &lt;dbl&gt;
+## 1  2011 M01     220.
+## 2  2011 M02     221.
+## 3  2011 M03     223.
+## 4  2011 M04     225.
+## 5  2011 M05     226.
+## 6  2011 M06     226.</code></pre>
 </div>
-<div id="source-2-us-census-api" class="section level2">
-<h2>Source 2: US Census (API)</h2>
-<p>What one row is: One city.</p>
-<pre class="r"><code>library(tidycensus)
-library(tidyverse)
-
-census_key &lt;- trimws(readLines(&quot;../api_key.txt&quot;, n = 1))
-
-variables &lt;- c(
-  income = &quot;B19013_001&quot;,
-  rent = &quot;B25064_001&quot;,
-  population = &quot;B01003_001&quot;
-)
-
-census_data &lt;- get_acs(
-  geography = &quot;place&quot;,
-  variables = variables,
-  state = c(&quot;MA&quot;, &quot;IL&quot;, &quot;NY&quot;, &quot;CA&quot;, &quot;TX&quot;),
-  year = 2024,
-  survey = &quot;acs5&quot;,
-  output = &quot;wide&quot;,
-  key = census_key
-)
-
-census_data &lt;- census_data %&gt;%
-  filter(NAME %in% c(
-    &quot;Boston city, Massachusetts&quot;,
-    &quot;Chicago city, Illinois&quot;,
-    &quot;New York city, New York&quot;,
-    &quot;Los Angeles city, California&quot;,
-    &quot;Austin city, Texas&quot;
-  ))
-
-census_data</code></pre>
-<pre><code>## # A tibble: 5 × 8
-##   GEOID   NAME               incomeE incomeM rentE rentM populationE populationM
-##   &lt;chr&gt;   &lt;chr&gt;                &lt;dbl&gt;   &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;       &lt;dbl&gt;       &lt;dbl&gt;
-## 1 0644000 Los Angeles city,…   81939     742  1933     9     3857263         151
-## 2 1714000 Chicago city, Ill…   77902     907  1440    10     2711226          63
-## 3 2507000 Boston city, Mass…   97344    1837  2147    25      666442          55
-## 4 3651000 New York city, Ne…   80483     601  1821     7     8483844          NA
-## 5 4805000 Austin city, Texas   93658    1670  1729    14      979539         484</code></pre>
-</div>
-<div id="source-3-bureau-of-labor-statistics-api" class="section level2">
-<h2>Source 3: Bureau of Labor Statistics (API)</h2>
-<p>What one row is: One monthly price index observation.</p>
-<pre class="r"><code>library(httr2)
-library(jsonlite)
-
-bls_url &lt;- &quot;https://api.bls.gov/publicAPI/v2/timeseries/data/&quot;
-
-response &lt;- request(bls_url) %&gt;%
-  req_body_json(list(
-    seriesid = c(&quot;CUUR0000SA0&quot;, &quot;CUUR0000SEHB&quot;),
-    startyear = &quot;2025&quot;,
-    endyear = &quot;2026&quot;
-  )) %&gt;%
-  req_perform()
-
-bls_result &lt;- fromJSON(resp_body_string(response))
-
-bls_data &lt;- map2_dfr(
-  bls_result$Results$series$seriesID,
-  bls_result$Results$series$data,
-  function(id, data) {
-    data %&gt;% mutate(series_id = id)
-  }
-)
-
-bls_data &lt;- bls_data %&gt;%
-  select(series_id, year, period, periodName, value)
-
-head(bls_data)</code></pre>
-<pre><code>##     series_id year period periodName   value
-## 1 CUUR0000SA0 2026    M10    October 337.511
-## 2 CUUR0000SA0 2026    M09  September 336.940
-## 3 CUUR0000SA0 2026    M08     August 334.980
-## 4 CUUR0000SA0 2026    M07       July 333.918
-## 5 CUUR0000SA0 2026    M06       June 333.952
-## 6 CUUR0000SA0 2026    M05        May 335.123</code></pre>
-<pre class="r"><code>nrow(bls_data)</code></pre>
-<pre><code>## [1] 44</code></pre>
-<pre class="r"><code>bls_data %&gt;%
-  count(series_id)</code></pre>
-<pre><code>##      series_id  n
-## 1  CUUR0000SA0 22
-## 2 CUUR0000SEHB 22</code></pre>
-</div>
-<div id="save-the-raw-data" class="section level2">
-<h2>Save the raw data</h2>
+<div id="save-raw-data" class="section level1">
+<h1>Save Raw Data</h1>
 <pre class="r"><code>dir.create(&quot;../data/raw&quot;,
            recursive = TRUE,
            showWarnings = FALSE)
 
-write_csv(airbnb, &quot;../data/raw/airbnb.csv.gz&quot;)
-write_csv(census_data, &quot;../data/raw/census.csv&quot;)
+write_csv(nba_data, &quot;../data/raw/nba.csv.gz&quot;)
+write_csv(salary_data, &quot;../data/raw/salary.csv&quot;)
 write_csv(bls_data, &quot;../data/raw/bls.csv&quot;)</code></pre>
 </div>
 
@@ -716,11 +551,6 @@ $(document).ready(function () {
 </script>
 
 <!-- code folding -->
-<script>
-$(document).ready(function () {
-  window.initializeCodeFolding("show" === "show");
-});
-</script>
 
 
 <!-- dynamically load mathjax for compatibility with self-contained -->

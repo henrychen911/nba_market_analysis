@@ -1,122 +1,130 @@
 ---
 title: "02 Clean and Transform"
-output:
-  html_document:
-    toc: true
-    code_folding: show
+output: html_document
 ---
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
-```
-
-## Read the raw data
+# Load Packages
 
 ```{r}
 library(tidyverse)
-library(lubridate)
+```
 
-airbnb <- read_csv("../data/raw/airbnb.csv.gz",
-                   col_types = cols(.default = col_character()))
+# Read Raw Data
 
-census <- read_csv("../data/raw/census.csv")
-
+```{r}
+nba <- read_csv("../data/raw/nba.csv.gz")
+salary <- read_csv("../data/raw/salary.csv")
 bls <- read_csv("../data/raw/bls.csv")
 ```
 
-## Clean Source 1: Inside Airbnb
-
-Select relevant variables, convert prices to numeric values,
-standardize city names, and remove invalid prices and duplicates.
-
-The analysis focuses on June and September 2026 because
-earlier snapshots had incomplete pricing information across
-the five cities.
+# Clean NBA Data
 
 ```{r}
-airbnb_clean <- airbnb %>%
-  select(
-    id, city, collection_date,
-    neighbourhood_cleansed,
-    latitude, longitude,
-    room_type, property_type,
-    price, bedrooms, accommodates,
-    number_of_reviews,
-    review_scores_rating,
-    availability_365
-  ) %>%
-  mutate(
-    price = parse_number(price),
-    collection_date = as.Date(collection_date),
-    year = year(collection_date),
-    month = month(collection_date),
-    quarter = paste0(year, "-Q", quarter(collection_date)),
-    latitude = as.numeric(latitude),
-    longitude = as.numeric(longitude),
-    bedrooms = as.numeric(bedrooms),
-    accommodates = as.numeric(accommodates),
-    number_of_reviews = as.numeric(number_of_reviews),
-    review_scores_rating = as.numeric(review_scores_rating),
-    availability_365 = as.numeric(availability_365),
-    city = recode(
-      city,
-      "boston" = "Boston",
-      "chicago" = "Chicago",
-      "new-york-city" = "New York City",
-      "los-angeles" = "Los Angeles",
-      "austin" = "Austin"
-    )
-  ) %>%
+nba_clean <- nba %>%
   filter(
-    !is.na(price),
-    price > 0,
-    year == 2026,
-    month %in% c(6, 9)
-  ) %>%
-  distinct(city, id, collection_date, .keep_all = TRUE)
-
-dim(airbnb_clean)
-
-head(airbnb_clean)
-
-airbnb_clean %>%
-  count(city, quarter)
-```
-
-## Clean Source 2: US Census
-
-Standardize city names and retain relevant economic
-and demographic variables. The 2024 Census estimates
-provide baseline information for each city.
-
-```{r}
-census_clean <- census %>%
-  mutate(
-    city = recode(
-      NAME,
-      "Boston city, Massachusetts" = "Boston",
-      "Chicago city, Illinois" = "Chicago",
-      "New York city, New York" = "New York City",
-      "Los Angeles city, California" = "Los Angeles",
-      "Austin city, Texas" = "Austin"
+    season_type == 2,
+    team_id %in% 1:30,
+    opponent_team_id %in% 1:30,
+    !game_id %in% c(
+      401607495,
+      401734908,
+      401809839
     )
   ) %>%
+  distinct(game_id, team_id, .keep_all = TRUE) %>%
   select(
-    city,
-    median_income = incomeE,
-    median_rent = rentE,
-    population = populationE
-  ) %>%
-  distinct()
+    season,
+    game_id,
+    game_date,
+    team_id,
+    team_display_name,
+    team_score,
+    opponent_team_score,
+    team_winner,
+    field_goals_made,
+    field_goals_attempted,
+    three_point_field_goals_made,
+    three_point_field_goals_attempted,
+    free_throws_made,
+    free_throws_attempted,
+    offensive_rebounds,
+    turnovers
+  )
 
-census_clean
+dim(nba_clean)
+head(nba_clean)
 ```
 
-## Clean Source 3: Bureau of Labor Statistics
+# Summarize NBA Statistics by Team and Season
 
-Convert monthly price indexes into numeric values
-and organize the two series into separate columns.
-Retain June and September 2026 to match the Airbnb data.
+```{r}
+nba_summary <- nba_clean %>%
+  arrange(game_date) %>%
+  group_by(season, team_id) %>%
+  summarise(
+    team = last(team_display_name),
+    games = n(),
+    wins = sum(team_winner),
+    win_pct = wins / games,
+    avg_points = mean(team_score),
+    avg_points_allowed = mean(opponent_team_score),
+    avg_fga = mean(field_goals_attempted),
+    avg_fgm = mean(field_goals_made),
+    avg_3pa = mean(three_point_field_goals_attempted),
+    avg_3pm = mean(three_point_field_goals_made),
+    avg_2pm = mean(field_goals_made -
+                   three_point_field_goals_made),
+    avg_ftm = mean(free_throws_made),
+    field_goal_pct =
+      sum(field_goals_made) /
+      sum(field_goals_attempted),
+    three_point_pct =
+      sum(three_point_field_goals_made) /
+      sum(three_point_field_goals_attempted),
+    free_throw_pct =
+      sum(free_throws_made) /
+      sum(free_throws_attempted),
+    three_point_attempt_rate =
+      sum(three_point_field_goals_attempted) /
+      sum(field_goals_attempted),
+    effective_fg_pct =
+      (sum(field_goals_made) +
+       0.5 * sum(three_point_field_goals_made)) /
+      sum(field_goals_attempted),
+    true_shooting_pct =
+      sum(team_score) /
+      (2 * (sum(field_goals_attempted) +
+       0.44 * sum(free_throws_attempted))),
+    .groups = "drop"
+  )
+
+dim(nba_summary)
+head(nba_summary)
+nba_summary %>% count(season)
+```
+
+# Clean Salary Cap Data
+
+```{r}
+salary_clean <- salary %>%
+  mutate(
+    season = as.integer(str_sub(Season, 1, 4)) + 1,
+    salary_cap = parse_number(Cap) * 1000000,
+    luxury_tax = parse_number(`Tax line`, na = c("", "NA", "—")) * 1000000
+  ) %>%
+  filter(season %in% 2012:2026) %>%
+  select(
+    season,
+    salary_cap,
+    luxury_tax
+  ) %>%
+  arrange(season)
+
+dim(salary_clean)
+salary_clean
+```
+
+# Clean Inflation Data
 
 ```{r}
 bls_clean <- bls %>%
@@ -124,36 +132,41 @@ bls_clean <- bls %>%
   mutate(
     year = as.integer(year),
     month = parse_number(period),
-    value = as.numeric(value),
-    series_id = recode(
-      series_id,
-      "CUUR0000SA0" = "cpi",
-      "CUUR0000SEHB" = "lodging_index"
-    )
+    cpi = as.numeric(value),
+    season = if_else(month >= 10, year + 1L, year)
   ) %>%
   filter(
-    year == 2026,
-    month %in% c(6, 9)
+    season %in% 2012:2026,
+    month %in% c(10:12, 1:4)
   ) %>%
-  select(year, month, series_id, value) %>%
-  distinct() %>%
-  pivot_wider(
-    names_from = series_id,
-    values_from = value
+  group_by(season) %>%
+  summarise(
+    avg_cpi = mean(cpi, na.rm = TRUE),
+    months_available = sum(!is.na(cpi)),
+    .groups = "drop"
   ) %>%
-  arrange(year, month)
+  arrange(season)
 
+dim(bls_clean)
 bls_clean
 ```
 
-## Save the cleaned data
+# Save Cleaned Data
 
 ```{r}
 dir.create("../data/processed",
            recursive = TRUE,
            showWarnings = FALSE)
 
-write_csv(airbnb_clean, "../data/processed/airbnb_clean.csv")
-write_csv(census_clean, "../data/processed/census_clean.csv")
-write_csv(bls_clean, "../data/processed/bls_clean.csv")
+write_csv(nba_clean,
+          "../data/processed/nba_games.csv")
+
+write_csv(nba_summary,
+          "../data/processed/nba_clean.csv")
+
+write_csv(salary_clean,
+          "../data/processed/salary_clean.csv")
+
+write_csv(bls_clean,
+          "../data/processed/bls_clean.csv")
 ```
