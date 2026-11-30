@@ -588,6 +588,9 @@ length(all_links)</code></pre>
 <h2>Source 2: US Census (API)</h2>
 <p>What one row is: One city.</p>
 <pre class="r"><code>library(tidycensus)
+library(tidyverse)
+
+census_key &lt;- trimws(readLines(&quot;../api_key.txt&quot;, n = 1))
 
 variables &lt;- c(
   income = &quot;B19013_001&quot;,
@@ -602,7 +605,7 @@ census_data &lt;- get_acs(
   year = 2024,
   survey = &quot;acs5&quot;,
   output = &quot;wide&quot;,
-  key = Sys.getenv(&quot;910fa26567a5f7542529ccc88674e267fc339343&quot;)
+  key = census_key
 )
 
 census_data &lt;- census_data %&gt;%

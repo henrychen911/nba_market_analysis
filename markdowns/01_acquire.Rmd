@@ -110,6 +110,9 @@ airbnb %>%
 What one row is: One city.
 ```{r}
 library(tidycensus)
+library(tidyverse)
+
+census_key <- trimws(readLines("../api_key.txt", n = 1))
 
 variables <- c(
   income = "B19013_001",
@@ -124,7 +127,7 @@ census_data <- get_acs(
   year = 2024,
   survey = "acs5",
   output = "wide",
-  key = Sys.getenv("910fa26567a5f7542529ccc88674e267fc339343")
+  key = census_key
 )
 
 census_data <- census_data %>%

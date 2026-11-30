@@ -1,5 +1,6 @@
 # Keys and secrets: never commit these
 .Renviron
+api_key.txt
 
 # R and RStudio
 .Rproj.user/
