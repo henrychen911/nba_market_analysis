@@ -42,28 +42,43 @@ names(salary_data)
 # Source 3: Bureau of Labor Statistics API
 
 ```{r}
-if (file.exists("../data/raw/bls.csv")) {
+library(httr2)
+library(jsonlite)
+library(tidyverse)
 
-  bls_data <- read_csv("../data/raw/bls.csv")
+url <- "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 
-} else {
+get_cpi <- function(start, end) {
 
-  url <- paste0(
-    "https://fred.stlouisfed.org/graph/fredgraph.csv",
-    "?id=CPIAUCNS&cosd=2011-01-01&coed=2026-10-31"
-  )
+  response <- request(url) %>%
+    req_body_json(list(
+      seriesid = list("CUUR0000SA0"),
+      startyear = as.character(start),
+      endyear = as.character(end)
+    )) %>%
+    req_retry(max_tries = 3) %>%
+    req_perform()
 
-  bls_data <- read_csv(url) %>%
-    mutate(
-      year = format(observation_date, "%Y"),
-      period = paste0("M", format(observation_date, "%m")),
-      value = CPIAUCNS
-    ) %>%
+  result <- resp_body_json(response, simplifyVector = TRUE)
+
+  stopifnot(result$status == "REQUEST_SUCCEEDED")
+
+  result$Results$series$data[[1]] %>%
     select(year, period, value)
 }
 
+bls_data <- bind_rows(
+  get_cpi(2011, 2020),
+  get_cpi(2021, 2026)
+) %>%
+  mutate(value = as.numeric(value)) %>%
+  filter(period != "M13") %>%
+  arrange(year, period)
+
 dim(bls_data)
 head(bls_data)
+
+write_csv(bls_data, "../data/raw/bls.csv")
 ```
 
 # Save Raw Data

@@ -467,45 +467,53 @@ dim(salary_data)</code></pre>
 </div>
 <div id="source-3-bureau-of-labor-statistics-api" class="section level1">
 <h1>Source 3: Bureau of Labor Statistics API</h1>
-<pre class="r"><code>if (file.exists(&quot;../data/raw/bls.csv&quot;)) {
+<pre class="r"><code>library(httr2)
+library(jsonlite)
+library(tidyverse)
 
-  bls_data &lt;- read_csv(&quot;../data/raw/bls.csv&quot;)
+url &lt;- &quot;https://api.bls.gov/publicAPI/v1/timeseries/data/&quot;
 
-} else {
+get_cpi &lt;- function(start, end) {
 
-  url &lt;- paste0(
-    &quot;https://fred.stlouisfed.org/graph/fredgraph.csv&quot;,
-    &quot;?id=CPIAUCNS&amp;cosd=2011-01-01&amp;coed=2026-10-31&quot;
-  )
+  response &lt;- request(url) %&gt;%
+    req_body_json(list(
+      seriesid = list(&quot;CUUR0000SA0&quot;),
+      startyear = as.character(start),
+      endyear = as.character(end)
+    )) %&gt;%
+    req_retry(max_tries = 3) %&gt;%
+    req_perform()
 
-  bls_data &lt;- read_csv(url) %&gt;%
-    mutate(
-      year = format(observation_date, &quot;%Y&quot;),
-      period = paste0(&quot;M&quot;, format(observation_date, &quot;%m&quot;)),
-      value = CPIAUCNS
-    ) %&gt;%
+  result &lt;- resp_body_json(response, simplifyVector = TRUE)
+
+  stopifnot(result$status == &quot;REQUEST_SUCCEEDED&quot;)
+
+  result$Results$series$data[[1]] %&gt;%
     select(year, period, value)
-}</code></pre>
-<pre><code>## Rows: 190 Columns: 3
-## ── Column specification ────────────────────────────────────────────────────────
-## Delimiter: &quot;,&quot;
-## chr (1): period
-## dbl (2): year, value
-## 
-## ℹ Use `spec()` to retrieve the full column specification for this data.
-## ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
+}
+
+bls_data &lt;- bind_rows(
+  get_cpi(2011, 2020),
+  get_cpi(2021, 2026)
+) %&gt;%
+  mutate(value = as.numeric(value)) %&gt;%
+  filter(period != &quot;M13&quot;) %&gt;%
+  arrange(year, period)</code></pre>
+<pre><code>## Warning: There was 1 warning in `mutate()`.
+## ℹ In argument: `value = as.numeric(value)`.
+## Caused by warning:
+## ! NAs introduced by coercion</code></pre>
 <pre class="r"><code>dim(bls_data)</code></pre>
 <pre><code>## [1] 190   3</code></pre>
 <pre class="r"><code>head(bls_data)</code></pre>
-<pre><code>## # A tibble: 6 × 3
-##    year period value
-##   &lt;dbl&gt; &lt;chr&gt;  &lt;dbl&gt;
-## 1  2011 M01     220.
-## 2  2011 M02     221.
-## 3  2011 M03     223.
-## 4  2011 M04     225.
-## 5  2011 M05     226.
-## 6  2011 M06     226.</code></pre>
+<pre><code>##   year period   value
+## 1 2011    M01 220.223
+## 2 2011    M02 221.309
+## 3 2011    M03 223.467
+## 4 2011    M04 224.906
+## 5 2011    M05 225.964
+## 6 2011    M06 225.722</code></pre>
+<pre class="r"><code>write_csv(bls_data, &quot;../data/raw/bls.csv&quot;)</code></pre>
 </div>
 <div id="save-raw-data" class="section level1">
 <h1>Save Raw Data</h1>
