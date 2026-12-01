@@ -7,15 +7,167 @@ output:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(echo = TRUE)
+
+data_dir <- if (dir.exists("data/processed")) {
+  "data/processed"
+} else {
+  "../data/processed"
+}
+
+read_processed <- function(filename) {
+  read.csv(file.path(data_dir, filename), na.strings = c("", "NA"))
+}
+
+merged <- read_processed("nba_season_shooting_cap.csv")
+games <- read_processed("nba_games.csv")
+salary <- read_processed("salary_clean.csv")
+cpi <- read_processed("bls_clean.csv")
+
+merged <- merged[order(merged$season), ]
+season <- merged$season
+expected_seasons <- 2012:2026
 ```
 
 ## Validation rules
 
+Each row in the merged file represents one NBA regular season. We check season
+coverage, shooting values, salary caps, and CPI. We also compare the exported
+values with the cleaned inputs and recalculate the inflation adjustment and
+year-over-year changes.
+
+The CPI coverage check uses seven months as the comparison standard because
+that is the coverage for the other seasons in the export. A season with fewer
+months is flagged for review because its CPI average uses a different number
+of observations.
+
+```{r validate}
+# Allow small rounding differences between values read from different CSVs.
+same_number <- function(actual, expected) {
+  is.finite(actual) & is.finite(expected) &
+    abs(actual - expected) <= 1e-8 * pmax(1, abs(expected))
+}
+
+shooting <- aggregate(
+  cbind(three_point_field_goals_attempted, three_point_field_goals_made) ~
+    season,
+  data = games,
+  FUN = mean,
+  na.action = na.pass
+)
+
+shooting_row <- match(season, shooting$season)
+salary_row <- match(season, salary$season)
+cpi_row <- match(season, cpi$season)
+
+# Recalculate adjusted caps using CPI from the cleaned source.
+base_cpi <- cpi$avg_cpi[match(2025L, cpi$season)]
+adjusted_cap <- salary$salary_cap[salary_row] * base_cpi / cpi$avg_cpi[cpi_row]
+
+# Look up the previous calendar season so a gap cannot become a comparison.
+previous <- match(season - 1L, season)
+
+change_matches <- function(actual, values) {
+  expected <- 100 * (values / values[previous] - 1)
+  first_season <- season %in% expected_seasons[1]
+  ifelse(first_season, is.na(actual), same_number(actual, expected))
+}
+
+failed_seasons <- list(
+  "Expected seasons present" =
+    setdiff(expected_seasons, season),
+  "No missing or unexpected season labels" =
+    season[!season %in% expected_seasons],
+  "One row per season" =
+    season[duplicated(season) | duplicated(season, fromLast = TRUE)],
+  "Three-point makes and attempts are valid" =
+    season[!is.finite(merged$makes_per_game) |
+      !is.finite(merged$attempts_per_game) |
+      merged$makes_per_game < 0 |
+      merged$attempts_per_game < merged$makes_per_game],
+  "Salary cap and CPI are positive" =
+    season[!is.finite(merged$salary_cap) | merged$salary_cap <= 0 |
+      !is.finite(merged$avg_cpi) | merged$avg_cpi <= 0],
+  "Shooting averages match the cleaned game data" =
+    season[!same_number(merged$attempts_per_game,
+      shooting$three_point_field_goals_attempted[shooting_row]) |
+      !same_number(merged$makes_per_game,
+        shooting$three_point_field_goals_made[shooting_row])],
+  "Salary cap matches one cleaned source row" =
+    season[season %in% salary$season[duplicated(salary$season)] |
+      !same_number(merged$salary_cap, salary$salary_cap[salary_row])],
+  "CPI and month count match one cleaned source row" =
+    season[season %in% cpi$season[duplicated(cpi$season)] |
+      !same_number(merged$avg_cpi, cpi$avg_cpi[cpi_row]) |
+      !same_number(merged$months_available, cpi$months_available[cpi_row])],
+  "Inflation-adjusted cap matches the 2025-dollar calculation" =
+    season[!same_number(merged$real_salary_cap, adjusted_cap)],
+  "Year-over-year changes match the previous season" =
+    season[!change_matches(merged$cap_change_pct, adjusted_cap) |
+      !change_matches(merged$attempts_change_pct, merged$attempts_per_game) |
+      !change_matches(merged$makes_change_pct, merged$makes_per_game)],
+  "CPI average uses seven months" =
+    season[is.na(merged$months_available) | merged$months_available != 7]
+)
+```
+
 ## Validation table
 
-The rows that break each rule.
+```{r validation-table}
+validation_table <- data.frame(
+  Rule = names(failed_seasons),
+  `Violations` = lengths(failed_seasons),
+  `Affected seasons` = vapply(failed_seasons, function(seasons) {
+    if (length(seasons) == 0) return("None")
+    paste(unique(ifelse(is.na(seasons), "Missing season label", seasons)),
+          collapse = ", ")
+  }, character(1)),
+  check.names = FALSE
+)
+
+knitr::kable(validation_table)
+```
+
+The three year-over-year change fields are expected to be blank in 2012
+because the export has no 2011 comparison row. In the current export, the
+2026 CPI average uses six months. We retain that season and flag its shorter
+coverage when interpreting the 2026 inflation-adjusted cap.
 
 ## Descriptive summaries
 
-Summary statistics, data quality checks, and exploratory charts.
+```{r descriptive-summary}
+metrics <- list(
+  "Three-point attempts per game" = merged$attempts_per_game,
+  "Three-point makes per game" = merged$makes_per_game,
+  "Real salary cap (millions of 2025 dollars)" = merged$real_salary_cap / 1e6
+)
+
+summaries <- t(vapply(metrics, function(values) {
+  valid <- values[is.finite(values)]
+  if (length(valid) == 0) {
+    return(c(Seasons = 0, Minimum = NA_real_, Median = NA_real_,
+             Maximum = NA_real_))
+  }
+  c(Seasons = length(valid), Minimum = min(valid), Median = median(valid),
+    Maximum = max(valid))
+}, numeric(4)))
+
+knitr::kable(summaries, digits = 2)
+```
+
+```{r season-trends, fig.width=8, fig.height=8}
+old_par <- par(mfrow = c(3, 1), mar = c(3.5, 4.5, 2.5, 1))
+axis_labels <- c("Attempts per game", "Makes per game", "Millions of dollars")
+
+for (i in seq_along(metrics)) {
+  plot(season, metrics[[i]], type = "o", pch = 16, col = "#215A78",
+       xlab = "NBA season ending year", ylab = axis_labels[i],
+       main = names(metrics)[i])
+}
+
+par(old_par)
+```
+
+The charts describe how shooting and the inflation-adjusted cap changed over
+time. Keep the shorter 2026 CPI coverage in mind when comparing that season's
+real cap with earlier seasons.
