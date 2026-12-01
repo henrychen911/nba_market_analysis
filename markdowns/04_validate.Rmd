@@ -170,4 +170,8 @@ par(old_par)
 
 The charts describe how shooting and the inflation-adjusted cap changed over
 time. Keep the shorter 2026 CPI coverage in mind when comparing that season's
+<<<<<<< HEAD
 real cap with earlier seasons.
+=======
+real cap with earlier seasons.
+>>>>>>> f597a1b8aa85674be11b9ae1860e264046058294
