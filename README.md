@@ -21,7 +21,7 @@ Never commit API keys. Keep them in a .Renviron file in this folder (already in 
 
 | Item | Link |
 |---|---|
-| Dashboard (Tableau Public or Power BI) | [link] |
+| Dashboard (Tableau Public or Power BI) | [https://public.tableau.com/app/profile/henry.chen3657/viz/NBA_Shooting_and_Salary_Caps/TheEvolutionofNBAThree-PointShootingandSalaryCaps_?publish=yes] |
 | Recorded technical presentation (YouTube, unlisted) | [link] |
 | This repository | [link] |
 
