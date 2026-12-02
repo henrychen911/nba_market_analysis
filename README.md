@@ -15,7 +15,7 @@ ISA 401 Final Project · Fall 2026 · Section B · Group 8
 | Member | What I built | Portfolio project entry |
 |---|---|---|
 | Griffin Rosbottom | Combined shooting, salary cap, and inflation data by NBA season and calculated year-over-year changes | https://griffros.github.io/portfolio/#nba-market-analysis |
-| Henry Chen | Identified the project’s data sources, scraped NBA salary cap history, and built the Tableau Public dashboard | Pending |
+| Henry Chen | Identified the project’s data sources, scraped NBA salary cap history, and built the Tableau Public dashboard |https://henrychen911.github.io/portfolio |
 | Kyle Dodson | Built the R validation notebook and produced descriptive summaries and exploratory charts | https://kyled2023-ctrl.github.io/portfolio/#nba-shooting-and-salary-caps |
 
 ## The Question
