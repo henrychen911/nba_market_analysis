@@ -7,7 +7,7 @@ ISA 401 Final Project · Fall 2026 · Section B · Group 8
 | Item | Link |
 |---|---|
 | Tableau Public dashboard | [The Evolution of NBA Three-Point Shooting and Salary Caps](https://public.tableau.com/app/profile/henry.chen3657/viz/NBA_Shooting_and_Salary_Caps/TheEvolutionofNBAThree-PointShootingandSalaryCaps_?publish=yes) |
-| Recorded technical presentation (unlisted YouTube) | Pending recording and upload |
+| Recorded technical presentation (unlisted YouTube) | https://youtu.be/SBUlS6o80kc?si=LAucAoOAaKORELOl |
 | This repository | [nba_market_analysis](https://github.com/henrychen911/nba_market_analysis) |
 
 ## Team
